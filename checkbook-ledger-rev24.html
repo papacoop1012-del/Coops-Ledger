@@ -1,0 +1,2614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Household Checkbook Ledger - Rev 24</title>
+<style>
+  :root{
+    --navy:#1f3a5f;
+    --navy-dark:#152a45;
+    --header-bg:#1f3a5f;
+    --header-bg-dark:#152a45;
+    --paper:#f7f5f0;
+    --surface:#ffffff;
+    --hover-bg:#f0eee7;
+    --btn-secondary-bg:#eeeeee;
+    --line:#dcd7cc;
+    --ink:#2b2b2b;
+    --green:#1f7a3d;
+    --green-bg:#e7f4ea;
+    --red:#b3261e;
+    --red-bg:#fbe9e7;
+    --muted:#6b6b6b;
+    --radius:10px;
+  }
+  body.theme-dark{
+    --paper:#14171b;
+    --surface:#1e2227;
+    --hover-bg:#2a2f36;
+    --btn-secondary-bg:#2a2f36;
+    --line:#363c44;
+    --ink:#eceae4;
+    --green:#4fbd77;
+    --green-bg:#173323;
+    --red:#ff7a6e;
+    --red-bg:#3a1c19;
+    --muted:#a2a8b0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    padding-bottom:40px;
+  }
+  header{
+    background:var(--header-bg);
+    color:#fff;
+    padding:18px 16px 16px;
+    position:sticky;
+    top:0;
+    z-index:10;
+    box-shadow:0 2px 6px rgba(0,0,0,0.15);
+  }
+  .header-top{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .back-btn{
+    background:none;
+    border:none;
+    color:#fff;
+    font-size:1.4rem;
+    cursor:pointer;
+    padding:0 4px 0 0;
+    line-height:1;
+    display:none;
+  }
+  .back-btn.show{display:inline-block;}
+  header h1{
+    margin:0;
+    font-size:1.3rem;
+    font-weight:600;
+    letter-spacing:0.2px;
+    flex:1;
+  }
+  .rename-btn{
+    background:none;
+    border:1px solid rgba(255,255,255,0.4);
+    color:#fff;
+    font-size:0.75rem;
+    border-radius:6px;
+    padding:5px 9px;
+    cursor:pointer;
+    display:none;
+  }
+  .rename-btn.show{display:inline-block;}
+  header .rev{
+    font-size:0.72rem;
+    color:#b9c6d8;
+    margin-top:2px;
+  }
+  .balance-bar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:14px;
+    background:var(--header-bg-dark);
+    border-radius:var(--radius);
+    padding:12px 14px;
+  }
+  .balance-bar .label{
+    font-size:0.75rem;
+    color:#b9c6d8;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+  }
+  .balance-bar .amount{
+    font-size:1.6rem;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+  }
+  .amount.negative{color:#ff9d94;}
+
+  .warning-banner{
+    margin-top:10px;
+    background:#5c1a1a;
+    color:#ffd7d2;
+    padding:10px 14px;
+    border-radius:8px;
+    font-size:0.85rem;
+    font-weight:600;
+  }
+
+  /* ---- Toast / Undo notification ---- */
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:24px;
+    transform:translateX(-50%) translateY(20px);
+    background:#222;
+    color:#fff;
+    padding:12px 18px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    font-size:0.88rem;
+    box-shadow:0 6px 18px rgba(0,0,0,0.3);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 0.2s ease, transform 0.2s ease;
+    z-index:60;
+    max-width:88%;
+  }
+  .toast.show{
+    opacity:1;
+    transform:translateX(-50%) translateY(0);
+    pointer-events:auto;
+  }
+  .toast-action{
+    background:none;
+    border:none;
+    color:#7fc8ff;
+    font-weight:700;
+    font-size:0.88rem;
+    cursor:pointer;
+    flex-shrink:0;
+  }
+
+  main{
+    max-width:760px;
+    margin:0 auto;
+    padding:16px;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:16px;
+  }
+
+  .card h2{
+    margin:0 0 12px;
+    font-size:1rem;
+    font-weight:600;
+    color:var(--navy);
+  }
+
+  /* ---- Homepage: account list ---- */
+  .account-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .account-card{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px 14px;
+    background:var(--surface);
+    cursor:pointer;
+  }
+  .account-card:active{background:var(--hover-bg);}
+  .account-info{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .account-name{
+    font-size:1.02rem;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .account-balance{
+    font-size:0.95rem;
+    font-variant-numeric:tabular-nums;
+    color:var(--muted);
+  }
+  .account-balance.negative{color:var(--red);}
+  .account-actions{
+    display:flex;
+    gap:4px;
+  }
+  .icon-btn{
+    background:none;
+    border:none;
+    font-size:1.05rem;
+    cursor:pointer;
+    padding:6px 8px;
+    color:var(--muted);
+    border-radius:6px;
+  }
+  .icon-btn:hover{background:var(--hover-bg);}
+  .icon-btn:active{background:var(--hover-bg); opacity:0.7;}
+  .icon-btn.danger:hover{color:var(--red);}
+  body.theme-dark .move-up,
+  body.theme-dark .move-down{
+    color:#ff9800;
+  }
+
+  .add-account-card{
+    border:2px dashed var(--line);
+    border-radius:var(--radius);
+    padding:14px;
+    text-align:center;
+    color:var(--navy);
+    font-weight:600;
+    cursor:pointer;
+    background:var(--surface);
+  }
+  .add-account-card:active{background:var(--hover-bg);}
+
+  .inline-form{
+    display:flex;
+    gap:8px;
+    margin-top:10px;
+  }
+  .inline-form input{
+    flex:1;
+    padding:11px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:1rem;
+    font-family:inherit;
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .inline-form button{
+    padding:11px 14px;
+    border-radius:8px;
+    border:none;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .inline-form .save-btn{background:var(--navy); color:#fff;}
+  .inline-form .cancel-btn{background:var(--btn-secondary-bg); color:var(--ink);}
+
+  /* ---- Entry form (inside account) ---- */
+  .entry-toggle{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .entry-toggle button{
+    flex:1;
+    padding:12px;
+    border-radius:8px;
+    border:2px solid var(--line);
+    background:var(--surface);
+    font-size:0.95rem;
+    font-weight:600;
+    cursor:pointer;
+    color:var(--muted);
+    transition:all 0.15s ease;
+  }
+  .entry-toggle button.active-deposit{
+    border-color:var(--green);
+    background:var(--green-bg);
+    color:var(--green);
+  }
+  .entry-toggle button.active-withdrawal{
+    border-color:var(--red);
+    background:var(--red-bg);
+    color:var(--red);
+  }
+
+  .form-row{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    margin-bottom:12px;
+  }
+  .form-row label{
+    font-size:0.78rem;
+    font-weight:600;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+  }
+  .form-row input{
+    padding:12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:1rem;
+    font-family:inherit;
+    width:100%;
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .form-row input:focus{
+    outline:2px solid var(--navy);
+    outline-offset:1px;
+  }
+
+  .add-btn{
+    width:100%;
+    padding:14px;
+    border:none;
+    border-radius:8px;
+    font-size:1rem;
+    font-weight:700;
+    cursor:pointer;
+    color:#fff;
+    background:var(--navy);
+  }
+  .add-btn:active{background:var(--navy-dark);}
+
+  .list-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+  }
+  .list-header h2{margin:0;}
+  .sort-btn{
+    background:none;
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:8px 12px;
+    font-size:0.82rem;
+    font-weight:600;
+    color:var(--navy);
+    cursor:pointer;
+  }
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:0.9rem;
+  }
+  thead th{
+    text-align:left;
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    color:var(--muted);
+    padding:6px 6px;
+    border-bottom:2px solid var(--line);
+  }
+  thead th.num{text-align:right;}
+  tbody td{
+    padding:10px 6px;
+    border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  tbody td.num{
+    text-align:right;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  tbody td.desc{
+    word-break:break-word;
+  }
+  .amt-deposit{color:var(--green); font-weight:600;}
+  .amt-withdrawal{color:var(--red); font-weight:600;}
+  .del-btn{
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-size:1.1rem;
+    cursor:pointer;
+    padding:4px 6px;
+    line-height:1;
+  }
+  .del-btn:hover{color:var(--red);}
+
+  .empty-state{
+    text-align:center;
+    color:var(--muted);
+    padding:30px 10px;
+    font-size:0.9rem;
+  }
+
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:0.72rem;
+    margin-top:20px;
+    padding:0 16px;
+  }
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* ---- Transaction list (row style) ---- */
+  .tx-list{
+    display:flex;
+    flex-direction:column;
+  }
+  .tx-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:13px 2px;
+    border-bottom:1px solid var(--line);
+    gap:10px;
+  }
+  .tx-row:last-child{border-bottom:none;}
+  .tx-left{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    min-width:0;
+  }
+  .tx-desc{
+    font-weight:600;
+    font-size:0.98rem;
+    color:var(--ink);
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .tx-recur-icon{
+    color:var(--navy);
+    font-size:0.85rem;
+    flex-shrink:0;
+  }
+  body.theme-dark .tx-recur-icon{
+    color:#ffd400;
+  }
+  .tx-date{
+    font-size:0.8rem;
+    color:var(--muted);
+  }
+  .tx-right{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-shrink:0;
+  }
+  .tx-amount{
+    font-size:1rem;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  .tx-amount.amt-deposit{color:var(--green);}
+  .tx-amount.amt-withdrawal{color:var(--red);}
+  .tx-del{
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-size:1.15rem;
+    cursor:pointer;
+    padding:4px 6px;
+    line-height:1;
+  }
+  .tx-del:hover{color:var(--red);}
+  .tx-edit{
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-size:1rem;
+    cursor:pointer;
+    padding:4px 6px;
+    line-height:1;
+  }
+  .tx-edit:hover{color:var(--navy);}
+
+  /* ---- Floating add button ---- */
+  .fab{
+    position:fixed;
+    right:20px;
+    bottom:24px;
+    width:58px;
+    height:58px;
+    border-radius:50%;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    font-size:1.8rem;
+    line-height:1;
+    box-shadow:0 4px 14px rgba(0,0,0,0.3);
+    cursor:pointer;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:20;
+  }
+  .fab.show{display:flex;}
+  .fab:active{background:var(--navy-dark);}
+
+  /* ---- Add transaction modal ---- */
+  .modal-overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.45);
+    z-index:30;
+    align-items:flex-end;
+    justify-content:center;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-sheet{
+    background:var(--surface);
+    width:100%;
+    max-width:760px;
+    border-radius:16px 16px 0 0;
+    padding:18px 16px 22px;
+    max-height:88vh;
+    overflow-y:auto;
+  }
+  .modal-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:14px;
+  }
+  .modal-header h2{
+    margin:0;
+    font-size:1.05rem;
+    color:var(--navy);
+  }
+  .modal-close{
+    background:none;
+    border:none;
+    font-size:1.5rem;
+    color:var(--muted);
+    cursor:pointer;
+    line-height:1;
+    padding:2px 6px;
+  }
+
+  /* ---- Menu button + dropdown ---- */
+  .menu-wrap{position:relative;}
+  .menu-btn{
+    background:none;
+    border:none;
+    color:#fff;
+    font-size:1.5rem;
+    cursor:pointer;
+    padding:2px 8px;
+    line-height:1;
+  }
+  .dropdown-menu{
+    display:none;
+    position:absolute;
+    top:120%;
+    right:0;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.22);
+    min-width:210px;
+    z-index:40;
+    overflow:hidden;
+  }
+  .dropdown-menu.show{display:block;}
+  .dropdown-item{
+    display:block;
+    width:100%;
+    text-align:left;
+    background:none;
+    border:none;
+    padding:13px 15px;
+    font-size:0.92rem;
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .dropdown-item:hover{background:#f5f3ee;}
+
+  /* ---- Select input (shares form-row styling) ---- */
+  .form-row select{
+    padding:12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:1rem;
+    font-family:inherit;
+    width:100%;
+    background:var(--surface);
+    color:var(--ink);
+  }
+
+  /* ---- Recurring transactions list ---- */
+  .recurring-list{
+    display:flex;
+    flex-direction:column;
+  }
+  .recurring-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    padding:14px 2px;
+    border-bottom:1px solid var(--line);
+    gap:10px;
+  }
+  .recurring-row:last-child{border-bottom:none;}
+  .recurring-left{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+    min-width:0;
+  }
+  .recurring-name{
+    font-weight:600;
+    font-size:0.98rem;
+    color:var(--ink);
+  }
+  .recurring-meta{
+    font-size:0.78rem;
+    color:var(--muted);
+  }
+  .recurring-badge{
+    display:inline-block;
+    font-size:0.65rem;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.3px;
+    padding:2px 7px;
+    border-radius:20px;
+    margin-left:6px;
+    vertical-align:middle;
+  }
+  .recurring-badge.active{background:var(--green-bg); color:var(--green);}
+  .recurring-badge.paused{background:var(--btn-secondary-bg); color:var(--muted);}
+  .recurring-right{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:6px;
+    flex-shrink:0;
+  }
+  .recurring-amount{
+    font-weight:700;
+    font-size:1rem;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  .recurring-actions{
+    display:flex;
+    gap:2px;
+  }
+  .recurring-actions button{
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-size:1rem;
+    cursor:pointer;
+    padding:4px 6px;
+    line-height:1;
+  }
+  .recurring-actions button:hover{color:var(--navy);}
+  .recurring-actions .rec-del:hover{color:var(--red);}
+
+  /* ---- Search results ---- */
+  .search-input-wrap{
+    margin-bottom:14px;
+  }
+  .search-input-wrap input{
+    width:100%;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:1rem;
+    font-family:inherit;
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .search-input-wrap input:focus{
+    outline:2px solid var(--navy);
+    outline-offset:1px;
+  }
+  .search-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:13px 2px;
+    border-bottom:1px solid var(--line);
+    gap:10px;
+    cursor:pointer;
+  }
+  .search-row:last-child{border-bottom:none;}
+  .search-row:active{background:var(--hover-bg);}
+  .search-left{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    min-width:0;
+  }
+  .search-desc{
+    font-weight:600;
+    font-size:0.98rem;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    gap:5px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .search-meta{
+    font-size:0.8rem;
+    color:var(--muted);
+  }
+  .search-amount{
+    font-size:1rem;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+
+  /* ---- Settings ---- */
+  .settings-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    text-align:left;
+    background:none;
+    border:none;
+    border-bottom:1px solid var(--line);
+    padding:16px 4px;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row-label{
+    font-weight:600;
+    font-size:0.98rem;
+    color:var(--ink);
+  }
+  .settings-row-right{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:var(--muted);
+    font-size:0.85rem;
+  }
+  .color-swatch{
+    width:26px;
+    height:26px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    display:inline-block;
+  }
+  .settings-chevron{
+    font-size:1.1rem;
+    color:var(--muted);
+  }
+  .theme-option{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    width:100%;
+    text-align:left;
+    background:none;
+    border:none;
+    border-bottom:1px solid var(--line);
+    padding:15px 4px;
+    font-size:0.98rem;
+    color:var(--ink);
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .theme-option:last-child{border-bottom:none;}
+  .theme-check{
+    color:var(--navy);
+    font-weight:700;
+    visibility:hidden;
+  }
+  .theme-option.selected .theme-check{visibility:visible;}
+
+  /* ---- Floating add button that sits above a modal ---- */
+  .fab-modal{
+    position:fixed;
+    right:20px;
+    bottom:24px;
+    width:58px;
+    height:58px;
+    border-radius:50%;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    font-size:1.8rem;
+    line-height:1;
+    box-shadow:0 4px 14px rgba(0,0,0,0.3);
+    cursor:pointer;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:40;
+  }
+  .fab-modal.show{display:flex;}
+  .fab-modal:active{background:var(--navy-dark);}
+
+  #loadingOverlay{
+    position:fixed;
+    inset:0;
+    background:var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:1.05rem;
+    color:var(--muted);
+    z-index:100;
+    text-align:center;
+    padding:20px;
+  }
+
+  @media (max-width:480px){
+    .balance-bar .amount{font-size:1.35rem;}
+  }
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+</head>
+<body>
+
+<div id="loadingOverlay">Loading your ledger&hellip;</div>
+
+<header>
+  <div class="header-top">
+    <button class="back-btn" id="backBtn" title="Back to all accounts">&larr;</button>
+    <h1 id="headerTitle">All Accounts</h1>
+    <button class="rename-btn" id="renameBtn">Rename</button>
+    <div class="menu-wrap">
+      <button class="menu-btn" id="menuBtn" title="Menu">&#8942;</button>
+      <div class="dropdown-menu" id="dropdownMenu">
+        <button class="dropdown-item" id="menuRecurringBtn">Recurring Transactions</button>
+        <button class="dropdown-item" id="menuTransferBtn">Transfer Funds</button>
+        <button class="dropdown-item" id="menuSearchBtn">Search Transactions</button>
+        <button class="dropdown-item" id="menuSettingsBtn">Settings</button>
+        <button class="dropdown-item" id="menuCategoryReportBtn">Spending by Category</button>
+        <button class="dropdown-item" id="menuExportBtn">Export Transactions</button>
+        <button class="dropdown-item" id="menuBackupBtn">Backup &amp; Restore</button>
+      </div>
+    </div>
+  </div>
+  <div class="rev">Revision 24 &middot; Synced live via Firebase</div>
+  <div class="balance-bar">
+    <div class="label" id="balanceLabel">Combined Balance</div>
+    <div class="amount" id="headerBalance">$0.00</div>
+  </div>
+  <div class="warning-banner" id="balanceWarningBanner" style="display:none;"></div>
+</header>
+
+<main>
+
+  <!-- ===== HOMEPAGE VIEW ===== -->
+  <div class="view active" id="homeView">
+    <div class="card">
+      <h2>Your Accounts</h2>
+      <div class="account-list" id="accountList"></div>
+
+      <div id="addAccountArea" style="margin-top:10px;">
+        <div class="add-account-card" id="addAccountBtn">+ Add New Account</div>
+        <div class="inline-form" id="addAccountForm" style="display:none;">
+          <input type="text" id="newAccountName" placeholder="e.g. Checking, Savings, John's Account">
+          <button class="save-btn" id="saveNewAccountBtn">Create</button>
+          <button class="cancel-btn" id="cancelNewAccountBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ACCOUNT DETAIL VIEW ===== -->
+  <div class="view" id="accountView">
+
+    <div class="card">
+      <div class="list-header">
+        <h2>Transactions</h2>
+        <button class="sort-btn" id="sortBtn">Sort: Newest first</button>
+      </div>
+      <div style="font-size:0.78rem; color:var(--muted); margin:-6px 0 10px;">&#8635; = auto-posted recurring transaction</div>
+      <div id="tableWrap">
+        <div class="tx-list" id="txList"></div>
+        <div class="empty-state" id="emptyState">No transactions yet. Tap the + button to add your first one.</div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<button class="fab" id="fabAdd" title="Add transaction">+</button>
+
+<div class="modal-overlay" id="addTxModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 id="modalTitle">Add Transaction</h2>
+      <button class="modal-close" id="modalCloseBtn">&times;</button>
+    </div>
+
+    <div class="entry-toggle">
+      <button type="button" id="btnDeposit" class="active-deposit">+ Deposit</button>
+      <button type="button" id="btnWithdrawal">&minus; Withdrawal / Check</button>
+    </div>
+
+    <div class="form-row">
+      <label for="txDate">Date</label>
+      <input type="date" id="txDate">
+    </div>
+    <div class="form-row">
+      <label for="txDesc">Description</label>
+      <input type="text" id="txDesc" placeholder="e.g. Grocery store, Paycheck, Check #204">
+    </div>
+    <div class="form-row">
+      <label for="txAmount">Amount ($)</label>
+      <input type="number" id="txAmount" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+    </div>
+    <div class="form-row">
+      <label for="txCheckNum">Check Number (optional)</label>
+      <input type="text" id="txCheckNum" placeholder="e.g. 204" inputmode="numeric">
+    </div>
+    <div class="form-row">
+      <label for="txMemo">Memo (optional)</label>
+      <input type="text" id="txMemo" placeholder="Additional notes">
+    </div>
+    <div class="form-row">
+      <label for="txCategory">Category (optional)</label>
+      <select id="txCategory">
+        <option value="">No category</option>
+        <option value="subscription">Subscription</option>
+        <option value="loan">Loan</option>
+        <option value="insurance">Insurance</option>
+        <option value="utility">Utility</option>
+        <option value="credit_card">Credit Card</option>
+        <option value="rent_mortgage">Rent / Mortgage</option>
+        <option value="income">Income / Paycheck</option>
+        <option value="membership">Membership</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+
+    <button class="add-btn" id="addBtn">Add Transaction</button>
+  </div>
+</div>
+
+<button class="fab-modal" id="fabAddRecurring" title="Add recurring transaction">+</button>
+
+<div class="modal-overlay" id="recurringListModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Recurring Transactions</h2>
+      <button class="modal-close" id="recurringListCloseBtn">&times;</button>
+    </div>
+    <div class="recurring-list" id="recurringList"></div>
+    <div class="empty-state" id="recurringEmptyState">No recurring transactions yet. Tap the + button to add one.</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="recurringFormModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 id="recurringFormTitle">Add Recurring Transaction</h2>
+      <button class="modal-close" id="recurringFormCloseBtn">&times;</button>
+    </div>
+
+    <div class="entry-toggle">
+      <button type="button" id="recBtnDeposit">+ Deposit</button>
+      <button type="button" id="recBtnWithdrawal" class="active-withdrawal">&minus; Withdrawal</button>
+    </div>
+
+    <div class="form-row">
+      <label for="recName">Name</label>
+      <input type="text" id="recName" placeholder="e.g. Rent, Car Payment, Paycheck">
+    </div>
+    <div class="form-row">
+      <label for="recAmount">Amount ($)</label>
+      <input type="number" id="recAmount" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+    </div>
+    <div class="form-row">
+      <label for="recAccount">Account</label>
+      <select id="recAccount"></select>
+    </div>
+    <div class="form-row">
+      <label for="recFrequency">Frequency</label>
+      <select id="recFrequency">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly" selected>Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="recCategory">Category</label>
+      <select id="recCategory">
+        <option value="subscription">Subscription</option>
+        <option value="loan">Loan</option>
+        <option value="insurance">Insurance</option>
+        <option value="utility">Utility</option>
+        <option value="credit_card">Credit Card</option>
+        <option value="rent_mortgage">Rent / Mortgage</option>
+        <option value="income">Income / Paycheck</option>
+        <option value="membership">Membership</option>
+        <option value="other" selected>Other</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="recStart">Start Date</label>
+      <input type="date" id="recStart">
+    </div>
+    <div class="form-row">
+      <label for="recEnd">End Date (leave blank to continue indefinitely)</label>
+      <input type="date" id="recEnd">
+    </div>
+
+    <button class="add-btn" id="recSaveBtn">Add Recurring Transaction</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="transferModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Transfer Funds</h2>
+      <button class="modal-close" id="transferCloseBtn">&times;</button>
+    </div>
+
+    <div class="form-row">
+      <label for="transferFrom">From Account</label>
+      <select id="transferFrom"></select>
+    </div>
+    <div class="form-row">
+      <label for="transferTo">To Account</label>
+      <select id="transferTo"></select>
+    </div>
+    <div class="form-row">
+      <label for="transferAmount">Amount ($)</label>
+      <input type="number" id="transferAmount" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:6px;">
+      <button id="transferCancelBtn" style="flex:1; padding:14px; border-radius:8px; border:1px solid var(--line); background:var(--btn-secondary-bg); color:var(--ink); font-weight:700; font-size:1rem; cursor:pointer;">Cancel</button>
+      <button class="add-btn" id="transferConfirmBtn" style="flex:1;">Transfer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="searchModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Search Transactions</h2>
+      <button class="modal-close" id="searchCloseBtn">&times;</button>
+    </div>
+    <div class="search-input-wrap">
+      <input type="text" id="searchInput" placeholder="Search by description (e.g. Grocery, Rent)...">
+    </div>
+    <div id="searchResults"></div>
+    <div class="empty-state" id="searchEmptyState">Type above to search across all accounts.</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Settings</h2>
+      <button class="modal-close" id="settingsCloseBtn">&times;</button>
+    </div>
+
+    <button type="button" class="settings-row" id="headerColorRow">
+      <span class="settings-row-label">Header Color</span>
+      <span class="settings-row-right">
+        <span class="color-swatch" id="headerColorSwatch"></span>
+        <span class="settings-chevron">&#8250;</span>
+      </span>
+    </button>
+
+    <button type="button" class="settings-row" id="themeRow">
+      <span class="settings-row-label">Theme</span>
+      <span class="settings-row-right">
+        <span id="themeRowValue">Light</span>
+        <span class="settings-chevron">&#8250;</span>
+      </span>
+    </button>
+
+    <input type="color" id="headerColorInput" style="position:absolute; width:0; height:0; opacity:0; pointer-events:none;">
+  </div>
+</div>
+
+<div class="modal-overlay" id="themeModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Theme</h2>
+      <button class="modal-close" id="themeCloseBtn">&times;</button>
+    </div>
+    <button type="button" class="theme-option" data-theme="light">
+      <span>Light</span><span class="theme-check">&#10003;</span>
+    </button>
+    <button type="button" class="theme-option" data-theme="dark">
+      <span>Dark</span><span class="theme-check">&#10003;</span>
+    </button>
+    <button type="button" class="theme-option" data-theme="device">
+      <span>Device Default</span><span class="theme-check">&#10003;</span>
+    </button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="categoryReportModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Spending by Category</h2>
+      <button class="modal-close" id="categoryReportCloseBtn">&times;</button>
+    </div>
+    <div style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;" id="categoryReportSubtitle"></div>
+    <div id="categoryReportList"></div>
+    <div class="empty-state" id="categoryReportEmptyState">No spending recorded this month yet.</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="exportModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Export Transactions</h2>
+      <button class="modal-close" id="exportCloseBtn">&times;</button>
+    </div>
+    <div class="form-row">
+      <label for="exportAccount">Account</label>
+      <select id="exportAccount">
+        <option value="all">All Accounts</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="exportStart">Start Date</label>
+      <input type="date" id="exportStart">
+    </div>
+    <div class="form-row">
+      <label for="exportEnd">End Date</label>
+      <input type="date" id="exportEnd">
+    </div>
+    <button class="add-btn" id="exportGenerateBtn">Export as CSV</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="backupModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Backup &amp; Restore</h2>
+      <button class="modal-close" id="backupCloseBtn">&times;</button>
+    </div>
+    <p style="font-size:0.85rem; color:var(--muted); margin:0 0 18px;">Export a backup file of every account and transaction, or restore from a backup you saved earlier. Importing replaces everything currently synced for both of you.</p>
+    <button class="add-btn" id="exportBackupBtn" style="margin-bottom:12px;">Export Backup File</button>
+    <label class="add-btn" id="importBackupLabel" style="display:block; text-align:center; background:var(--btn-secondary-bg); color:var(--ink); cursor:pointer; box-sizing:border-box;">
+      Import Backup File
+      <input type="file" id="importBackupInput" accept="application/json,.json" style="display:none;">
+    </label>
+  </div>
+</div>
+
+<footer>
+  Data syncs automatically between devices (Revision 24).
+</footer>
+
+<div class="toast" id="toastEl">
+  <span class="toast-message" id="toastMessage"></span>
+  <button class="toast-action" id="toastActionBtn" style="display:none;"></button>
+</div>
+
+<script>
+(function(){
+  const OLD_KEY = 'checkbookLedger_transactions_v1';
+  const KEY = 'checkbookLedger_accounts_v2';
+
+  // ---- Firebase setup ----
+  const firebaseConfig = {
+    apiKey: "AIzaSyB88zvkAfhU79vpUziirSjYI-CG_2T3GKk",
+    authDomain: "coop-s-ledger.firebaseapp.com",
+    databaseURL: "https://coop-s-ledger-default-rtdb.firebaseio.com",
+    projectId: "coop-s-ledger",
+    storageBucket: "coop-s-ledger.firebasestorage.app",
+    messagingSenderId: "222255278438",
+    appId: "1:222255278438:web:fb85ec11022fd65b1e00a7"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const ledgerRef = db.ref('ledger');
+
+  let state = { accounts: [], recurring: [] };
+  let activeAccountId = null;
+  let entryType = 'deposit';
+  let sortAsc = false;
+
+  // ---- Elements ----
+  const homeView = document.getElementById('homeView');
+  const accountView = document.getElementById('accountView');
+  const backBtn = document.getElementById('backBtn');
+  const renameBtn = document.getElementById('renameBtn');
+  const headerTitle = document.getElementById('headerTitle');
+  const balanceLabel = document.getElementById('balanceLabel');
+  const headerBalance = document.getElementById('headerBalance');
+  const balanceWarningBanner = document.getElementById('balanceWarningBanner');
+
+  const accountList = document.getElementById('accountList');
+  const addAccountBtn = document.getElementById('addAccountBtn');
+  const addAccountForm = document.getElementById('addAccountForm');
+  const newAccountName = document.getElementById('newAccountName');
+  const saveNewAccountBtn = document.getElementById('saveNewAccountBtn');
+  const cancelNewAccountBtn = document.getElementById('cancelNewAccountBtn');
+
+  const btnDeposit = document.getElementById('btnDeposit');
+  const btnWithdrawal = document.getElementById('btnWithdrawal');
+  const txDate = document.getElementById('txDate');
+  const txDesc = document.getElementById('txDesc');
+  const txAmount = document.getElementById('txAmount');
+  const txCheckNum = document.getElementById('txCheckNum');
+  const txMemo = document.getElementById('txMemo');
+  const txCategory = document.getElementById('txCategory');
+  const addBtn = document.getElementById('addBtn');
+  const txList = document.getElementById('txList');
+  const emptyState = document.getElementById('emptyState');
+  const sortBtn = document.getElementById('sortBtn');
+  const fabAdd = document.getElementById('fabAdd');
+  const addTxModal = document.getElementById('addTxModal');
+  const modalCloseBtn = document.getElementById('modalCloseBtn');
+  const modalTitle = document.getElementById('modalTitle');
+
+  let editingTxId = null; // null = adding new; otherwise id of transaction being edited
+
+  // ---- Menu / recurring elements ----
+  const menuBtn = document.getElementById('menuBtn');
+  const dropdownMenu = document.getElementById('dropdownMenu');
+  const menuRecurringBtn = document.getElementById('menuRecurringBtn');
+
+  const fabAddRecurring = document.getElementById('fabAddRecurring');
+  const recurringListModal = document.getElementById('recurringListModal');
+  const recurringListCloseBtn = document.getElementById('recurringListCloseBtn');
+  const recurringList = document.getElementById('recurringList');
+  const recurringEmptyState = document.getElementById('recurringEmptyState');
+
+  const recurringFormModal = document.getElementById('recurringFormModal');
+  const recurringFormCloseBtn = document.getElementById('recurringFormCloseBtn');
+  const recurringFormTitle = document.getElementById('recurringFormTitle');
+  const recBtnDeposit = document.getElementById('recBtnDeposit');
+  const recBtnWithdrawal = document.getElementById('recBtnWithdrawal');
+  const recName = document.getElementById('recName');
+  const recAmount = document.getElementById('recAmount');
+  const recAccount = document.getElementById('recAccount');
+  const recFrequency = document.getElementById('recFrequency');
+  const recCategory = document.getElementById('recCategory');
+  const recStart = document.getElementById('recStart');
+  const recEnd = document.getElementById('recEnd');
+  const recSaveBtn = document.getElementById('recSaveBtn');
+
+  let recEntryType = 'withdrawal';
+
+  // ---- Toast / Undo notifications ----
+  const toastEl = document.getElementById('toastEl');
+  const toastMessage = document.getElementById('toastMessage');
+  const toastActionBtn = document.getElementById('toastActionBtn');
+  let toastTimeout = null;
+
+  function showToast(message, actionLabel, actionFn, duration){
+    clearTimeout(toastTimeout);
+    toastMessage.textContent = message;
+    if(actionLabel && actionFn){
+      toastActionBtn.textContent = actionLabel;
+      toastActionBtn.style.display = 'inline-block';
+      toastActionBtn.onclick = () => {
+        actionFn();
+        hideToast();
+      };
+    } else {
+      toastActionBtn.style.display = 'none';
+      toastActionBtn.onclick = null;
+    }
+    toastEl.classList.add('show');
+    toastTimeout = setTimeout(hideToast, duration || 3000);
+  }
+
+  function hideToast(){
+    toastEl.classList.remove('show');
+    clearTimeout(toastTimeout);
+  }
+
+  // ---- Hold-to-activate (used for reorder arrows, to avoid accidental taps) ----
+  function addHoldActivation(el, thresholdMs, onActivate){
+    let timer = null;
+    function start(e){
+      e.stopPropagation();
+      clearTimeout(timer);
+      timer = setTimeout(onActivate, thresholdMs);
+    }
+    function cancel(e){
+      if(e) e.stopPropagation();
+      clearTimeout(timer);
+    }
+    el.addEventListener('mousedown', start);
+    el.addEventListener('mouseup', cancel);
+    el.addEventListener('mouseleave', cancel);
+    el.addEventListener('touchstart', start, {passive:true});
+    el.addEventListener('touchend', cancel);
+    el.addEventListener('touchcancel', cancel);
+    el.addEventListener('click', (e) => e.stopPropagation());
+  }
+  let editingRecurringId = null;
+
+  // ---- Transfer Funds elements ----
+  const menuTransferBtn = document.getElementById('menuTransferBtn');
+  const transferModal = document.getElementById('transferModal');
+  const transferCloseBtn = document.getElementById('transferCloseBtn');
+  const transferFrom = document.getElementById('transferFrom');
+  const transferTo = document.getElementById('transferTo');
+  const transferAmount = document.getElementById('transferAmount');
+  const transferCancelBtn = document.getElementById('transferCancelBtn');
+  const transferConfirmBtn = document.getElementById('transferConfirmBtn');
+
+  // ---- Search elements ----
+  const menuSearchBtn = document.getElementById('menuSearchBtn');
+  const searchModal = document.getElementById('searchModal');
+  const searchCloseBtn = document.getElementById('searchCloseBtn');
+  const searchInput = document.getElementById('searchInput');
+  const searchResults = document.getElementById('searchResults');
+  const searchEmptyState = document.getElementById('searchEmptyState');
+
+  // ---- Settings / theming elements ----
+  const menuSettingsBtn = document.getElementById('menuSettingsBtn');
+  const settingsModal = document.getElementById('settingsModal');
+  const settingsCloseBtn = document.getElementById('settingsCloseBtn');
+  const headerColorRow = document.getElementById('headerColorRow');
+  const headerColorSwatch = document.getElementById('headerColorSwatch');
+  const headerColorInput = document.getElementById('headerColorInput');
+  const themeRow = document.getElementById('themeRow');
+  const themeRowValue = document.getElementById('themeRowValue');
+  const themeModal = document.getElementById('themeModal');
+  const themeCloseBtn = document.getElementById('themeCloseBtn');
+
+  // ---- Category report / export / backup elements ----
+  const menuCategoryReportBtn = document.getElementById('menuCategoryReportBtn');
+  const categoryReportModal = document.getElementById('categoryReportModal');
+  const categoryReportCloseBtn = document.getElementById('categoryReportCloseBtn');
+  const categoryReportSubtitle = document.getElementById('categoryReportSubtitle');
+  const categoryReportList = document.getElementById('categoryReportList');
+  const categoryReportEmptyState = document.getElementById('categoryReportEmptyState');
+
+  const menuExportBtn = document.getElementById('menuExportBtn');
+  const exportModal = document.getElementById('exportModal');
+  const exportCloseBtn = document.getElementById('exportCloseBtn');
+  const exportAccount = document.getElementById('exportAccount');
+  const exportStart = document.getElementById('exportStart');
+  const exportEnd = document.getElementById('exportEnd');
+  const exportGenerateBtn = document.getElementById('exportGenerateBtn');
+
+  const menuBackupBtn = document.getElementById('menuBackupBtn');
+  const backupModal = document.getElementById('backupModal');
+  const backupCloseBtn = document.getElementById('backupCloseBtn');
+  const exportBackupBtn = document.getElementById('exportBackupBtn');
+  const importBackupInput = document.getElementById('importBackupInput');
+
+  const HEADER_COLOR_KEY = 'checkbookLedger_headerColor';
+  const THEME_PREF_KEY = 'checkbookLedger_themePref';
+  const DEFAULT_HEADER_COLOR = '#1f3a5f';
+
+  function shadeColor(hex, percent){
+    const num = parseInt(hex.replace('#',''), 16);
+    let r = (num >> 16) + Math.round((percent/100) * 255);
+    let g = ((num >> 8) & 0x00FF) + Math.round((percent/100) * 255);
+    let b = (num & 0x0000FF) + Math.round((percent/100) * 255);
+    r = Math.min(255, Math.max(0, r));
+    g = Math.min(255, Math.max(0, g));
+    b = Math.min(255, Math.max(0, b));
+    return '#' + (0x1000000 + r*0x10000 + g*0x100 + b).toString(16).slice(1);
+  }
+
+  function applyHeaderColor(hex){
+    document.documentElement.style.setProperty('--header-bg', hex);
+    document.documentElement.style.setProperty('--header-bg-dark', shadeColor(hex, -12));
+    headerColorSwatch.style.background = hex;
+    headerColorInput.value = hex;
+  }
+
+  function loadHeaderColor(){
+    const saved = localStorage.getItem(HEADER_COLOR_KEY);
+    applyHeaderColor(saved || DEFAULT_HEADER_COLOR);
+  }
+
+  headerColorRow.addEventListener('click', () => {
+    headerColorInput.click();
+  });
+  headerColorInput.addEventListener('input', () => {
+    const hex = headerColorInput.value;
+    applyHeaderColor(hex);
+    localStorage.setItem(HEADER_COLOR_KEY, hex);
+  });
+
+  // ---- Theme (Light / Dark / Device Default) ----
+  function systemPrefersDark(){
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function applyTheme(pref){
+    const useDark = pref === 'dark' || (pref === 'device' && systemPrefersDark());
+    document.body.classList.toggle('theme-dark', useDark);
+    const label = pref === 'light' ? 'Light' : pref === 'dark' ? 'Dark' : 'Device Default';
+    themeRowValue.textContent = label;
+    document.querySelectorAll('.theme-option').forEach(btn => {
+      btn.classList.toggle('selected', btn.getAttribute('data-theme') === pref);
+    });
+  }
+
+  function loadTheme(){
+    const saved = localStorage.getItem(THEME_PREF_KEY) || 'light';
+    applyTheme(saved);
+  }
+
+  if(window.matchMedia){
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      const pref = localStorage.getItem(THEME_PREF_KEY) || 'light';
+      if(pref === 'device') applyTheme('device');
+    });
+  }
+
+  document.querySelectorAll('.theme-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pref = btn.getAttribute('data-theme');
+      localStorage.setItem(THEME_PREF_KEY, pref);
+      applyTheme(pref);
+      closeThemeModal();
+    });
+  });
+
+  function openSettingsModal(){
+    settingsModal.classList.add('show');
+  }
+  function closeSettingsModal(){
+    settingsModal.classList.remove('show');
+  }
+  settingsCloseBtn.addEventListener('click', closeSettingsModal);
+  settingsModal.addEventListener('click', (e) => {
+    if(e.target === settingsModal) closeSettingsModal();
+  });
+
+  function openThemeModal(){
+    themeModal.classList.add('show');
+  }
+  function closeThemeModal(){
+    themeModal.classList.remove('show');
+  }
+  themeRow.addEventListener('click', openThemeModal);
+  themeCloseBtn.addEventListener('click', closeThemeModal);
+  themeModal.addEventListener('click', (e) => {
+    if(e.target === themeModal) closeThemeModal();
+  });
+
+  // ---- Local fallback (used only if Firebase has no data yet, e.g. very first run) ----
+  function loadLocalFallback(){
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      try {
+        const parsed = JSON.parse(raw);
+        if(!Array.isArray(parsed.accounts)) parsed.accounts = [];
+        if(!Array.isArray(parsed.recurring)) parsed.recurring = [];
+        return parsed;
+      } catch(e){ /* fall through */ }
+    }
+    const oldRaw = localStorage.getItem(OLD_KEY);
+    if(oldRaw){
+      try{
+        const oldTx = JSON.parse(oldRaw);
+        return { accounts: [{ id: genId(), name: 'Checking', transactions: oldTx || [] }], recurring: [] };
+      }catch(e){}
+    }
+    return { accounts: [], recurring: [] };
+  }
+
+  function saveState(){
+    // Save locally first, always — this must never fail silently, so the
+    // app stays usable even if the internet or Firebase has a hiccup.
+    localStorage.setItem(KEY, JSON.stringify(state));
+
+    // Then try to sync to Firebase in the background. Any problem here
+    // (offline, permissions, etc.) is caught and shown as a small toast
+    // instead of being allowed to interrupt anything the user is doing.
+    try {
+      ledgerRef.set(state).catch(err => {
+        console.error('Firebase sync error:', err);
+        showToast('Saved on this device, but could not sync yet. Check your connection.', null, null, 4000);
+      });
+    } catch(err) {
+      console.error('Firebase sync error (immediate):', err);
+      showToast('Saved on this device, but could not sync yet. Check your connection.', null, null, 4000);
+    }
+  }
+
+  function genId(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  }
+
+  function formatMoney(n){
+    const abs = Math.abs(n).toFixed(2);
+    return (n < 0 ? '-$' : '$') + abs;
+  }
+
+  function accountBalance(acc){
+    if(!acc || !Array.isArray(acc.transactions)) return 0;
+    return acc.transactions.reduce((sum,t) => sum + (t && typeof t.amount === 'number' ? t.amount : 0), 0);
+  }
+
+  function combinedBalance(){
+    return state.accounts.reduce((sum,acc) => sum + accountBalance(acc), 0);
+  }
+
+  // ---- Date helpers (all in UTC to avoid timezone drift) ----
+  function parseISO(str){
+    const [y,m,d] = str.split('-').map(Number);
+    return new Date(Date.UTC(y, m-1, d));
+  }
+  function toISOStr(date){
+    return date.toISOString().slice(0,10);
+  }
+  function todayISOLocal(){
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth()+1).padStart(2,'0');
+    const d = String(now.getDate()).padStart(2,'0');
+    return `${y}-${m}-${d}`;
+  }
+  function addDaysUTC(date, n){
+    const d = new Date(date);
+    d.setUTCDate(d.getUTCDate()+n);
+    return d;
+  }
+  function addMonthsUTC(date, n){
+    const day = date.getUTCDate();
+    const d = new Date(date);
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth()+n);
+    const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, lastDay));
+    return d;
+  }
+  function addYearsUTC(date, n){
+    return addMonthsUTC(date, n*12);
+  }
+  function nextOccurrence(date, frequency){
+    switch(frequency){
+      case 'daily': return addDaysUTC(date,1);
+      case 'weekly': return addDaysUTC(date,7);
+      case 'monthly': return addMonthsUTC(date,1);
+      case 'yearly': return addYearsUTC(date,1);
+      default: return addDaysUTC(date,1);
+    }
+  }
+
+  // ---- Recurring transactions: catch-up posting ----
+  function processRecurringCatchUp(){
+    const todayUTC = parseISO(todayISOLocal());
+    let postedAny = false;
+
+    state.recurring.forEach(rec => {
+      if(!rec.active) return;
+      const acc = state.accounts.find(a => a.id === rec.accountId);
+      if(!acc) return;
+      const endUTC = rec.endDate ? parseISO(rec.endDate) : null;
+
+      let cursor = rec.lastPosted ? nextOccurrence(parseISO(rec.lastPosted), rec.frequency) : parseISO(rec.startDate);
+
+      let guard = 0;
+      while(cursor.getTime() <= todayUTC.getTime() && (!endUTC || cursor.getTime() <= endUTC.getTime()) && guard < 2000){
+        const dateStr = toISOStr(cursor);
+        const signedAmount = rec.type === 'deposit' ? rec.amount : -rec.amount;
+        acc.transactions.push({
+          id: genId(),
+          date: dateStr,
+          desc: rec.name,
+          amount: signedAmount,
+          recurring: true,
+          category: rec.category || 'other'
+        });
+        rec.lastPosted = dateStr;
+        postedAny = true;
+        cursor = nextOccurrence(cursor, rec.frequency);
+        guard++;
+      }
+    });
+
+    if(postedAny) saveState();
+  }
+
+  // ---- View switching ----
+  function showHome(){
+    activeAccountId = null;
+    homeView.classList.add('active');
+    accountView.classList.remove('active');
+    backBtn.classList.remove('show');
+    renameBtn.classList.remove('show');
+    fabAdd.classList.remove('show');
+    closeAddModal();
+    headerTitle.textContent = 'All Accounts';
+    balanceLabel.textContent = 'Combined Balance';
+    renderHome();
+  }
+
+  function showAccount(id){
+    activeAccountId = id;
+    homeView.classList.remove('active');
+    accountView.classList.add('active');
+    backBtn.classList.add('show');
+    renameBtn.classList.add('show');
+    fabAdd.classList.add('show');
+    sortAsc = false;
+    sortBtn.textContent = 'Sort: Newest first';
+    setEntryType('deposit');
+    txDate.valueAsDate = new Date();
+    txDesc.value = '';
+    txAmount.value = '';
+    renderAccount();
+  }
+
+  // ---- Add-transaction modal open/close ----
+  function openAddModal(){
+    editingTxId = null;
+    modalTitle.textContent = 'Add Transaction';
+    addBtn.textContent = 'Add Transaction';
+    setEntryType('deposit');
+    txDate.valueAsDate = new Date();
+    txDesc.value = '';
+    txAmount.value = '';
+    txCheckNum.value = '';
+    txMemo.value = '';
+    txCategory.value = '';
+    addTxModal.classList.add('show');
+  }
+
+  function openEditModal(id){
+    const acc = getActiveAccount();
+    if(!acc) return;
+    const t = acc.transactions.find(tx => tx.id === id);
+    if(!t) return;
+    editingTxId = id;
+    modalTitle.textContent = 'Edit Transaction';
+    addBtn.textContent = 'Save Changes';
+    setEntryType(t.amount >= 0 ? 'deposit' : 'withdrawal');
+    txDate.value = t.date;
+    txDesc.value = t.desc;
+    txAmount.value = Math.abs(t.amount).toFixed(2);
+    txCheckNum.value = t.checkNumber || '';
+    txMemo.value = t.memo || '';
+    txCategory.value = t.category || '';
+    addTxModal.classList.add('show');
+  }
+
+  function closeAddModal(){
+    addTxModal.classList.remove('show');
+    editingTxId = null;
+  }
+  fabAdd.addEventListener('click', openAddModal);
+  modalCloseBtn.addEventListener('click', closeAddModal);
+  addTxModal.addEventListener('click', (e) => {
+    if(e.target === addTxModal) closeAddModal();
+  });
+
+  backBtn.addEventListener('click', showHome);
+
+  // ---- Homepage rendering ----
+  function renderHome(){
+    const total = combinedBalance();
+    headerBalance.textContent = formatMoney(total);
+    headerBalance.classList.toggle('negative', total < 0);
+    if(total < 0){
+      balanceWarningBanner.textContent = `⚠️ Your combined balance is overdrawn by ${formatMoney(Math.abs(total))}.`;
+      balanceWarningBanner.style.display = 'block';
+    } else {
+      balanceWarningBanner.style.display = 'none';
+    }
+
+    accountList.innerHTML = '';
+    if(state.accounts.length === 0){
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No accounts yet. Add one below to get started.';
+      accountList.appendChild(empty);
+    }
+    state.accounts.forEach((acc, idx) => {
+      const bal = accountBalance(acc);
+      const card = document.createElement('div');
+      card.className = 'account-card';
+      const isFirst = idx === 0;
+      const isLast = idx === state.accounts.length - 1;
+      card.innerHTML = `
+        <div class="account-info">
+          <div class="account-name">${escapeHtml(acc.name)}</div>
+          <div class="account-balance ${bal<0?'negative':''}">${formatMoney(bal)}</div>
+        </div>
+        <div class="account-actions">
+          <button class="icon-btn move-up" title="Move up" data-id="${acc.id}" ${isFirst ? 'disabled style="opacity:0.3;"' : ''}>&#8593;</button>
+          <button class="icon-btn move-down" title="Move down" data-id="${acc.id}" ${isLast ? 'disabled style="opacity:0.3;"' : ''}>&#8595;</button>
+          <button class="icon-btn edit-acc" title="Rename" data-id="${acc.id}">&#9998;</button>
+          <button class="icon-btn danger del-acc" title="Delete" data-id="${acc.id}">&#128465;</button>
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        if(e.target.closest('.icon-btn')) return;
+        showAccount(acc.id);
+      });
+      accountList.appendChild(card);
+    });
+
+    accountList.querySelectorAll('.move-up').forEach(btn=>{
+      addHoldActivation(btn, 450, () => moveAccount(btn.getAttribute('data-id'), -1));
+    });
+    accountList.querySelectorAll('.move-down').forEach(btn=>{
+      addHoldActivation(btn, 450, () => moveAccount(btn.getAttribute('data-id'), 1));
+    });
+    accountList.querySelectorAll('.edit-acc').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        renameAccountPrompt(btn.getAttribute('data-id'));
+      });
+    });
+    accountList.querySelectorAll('.del-acc').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        deleteAccount(btn.getAttribute('data-id'));
+      });
+    });
+  }
+
+  function moveAccount(id, direction){
+    const idx = state.accounts.findIndex(a => a.id === id);
+    if(idx === -1) return;
+    const newIdx = idx + direction;
+    if(newIdx < 0 || newIdx >= state.accounts.length) return;
+    const temp = state.accounts[idx];
+    state.accounts[idx] = state.accounts[newIdx];
+    state.accounts[newIdx] = temp;
+    saveState();
+    renderHome();
+  }
+
+  function renameAccountPrompt(id){
+    const acc = state.accounts.find(a=>a.id===id);
+    if(!acc) return;
+    const newName = prompt('Rename account:', acc.name);
+    if(newName === null) return;
+    const trimmed = newName.trim();
+    if(!trimmed){ alert('Account name cannot be blank.'); return; }
+    if(!confirm(`Save changes to account name? "${acc.name}" will become "${trimmed}".`)) return;
+    acc.name = trimmed;
+    saveState();
+    renderHome();
+  }
+
+  function deleteAccount(id){
+    const acc = state.accounts.find(a=>a.id===id);
+    if(!acc) return;
+    const count = acc.transactions.length;
+    const warn = count > 0
+      ? `Are you sure you want to delete "${acc.name}"? This will delete ${count} transaction(s) in this account.`
+      : `Are you sure you want to delete "${acc.name}"?`;
+    if(!confirm(warn)) return;
+    const removedAccount = acc;
+    const removedIndex = state.accounts.findIndex(a=>a.id===id);
+    state.accounts = state.accounts.filter(a=>a.id!==id);
+    saveState();
+    renderHome();
+    showToast(`"${removedAccount.name}" deleted.`, 'Undo', () => {
+      state.accounts.splice(Math.min(removedIndex, state.accounts.length), 0, removedAccount);
+      saveState();
+      renderHome();
+    }, 6000);
+  }
+
+  // ---- Add account ----
+  addAccountBtn.addEventListener('click', () => {
+    addAccountForm.style.display = 'flex';
+    addAccountBtn.style.display = 'none';
+    newAccountName.value = '';
+    newAccountName.focus();
+  });
+  cancelNewAccountBtn.addEventListener('click', () => {
+    addAccountForm.style.display = 'none';
+    addAccountBtn.style.display = 'block';
+  });
+  saveNewAccountBtn.addEventListener('click', createAccount);
+  newAccountName.addEventListener('keydown', e => { if(e.key==='Enter') createAccount(); });
+
+  function createAccount(){
+    const name = newAccountName.value.trim();
+    if(!name){ alert('Please enter an account name.'); return; }
+    state.accounts.push({ id: genId(), name: name, transactions: [] });
+    saveState();
+    addAccountForm.style.display = 'none';
+    addAccountBtn.style.display = 'block';
+    renderHome();
+  }
+
+  // ---- Rename from within account view ----
+  renameBtn.addEventListener('click', () => {
+    if(!activeAccountId) return;
+    renameAccountPrompt(activeAccountId);
+    const acc = state.accounts.find(a=>a.id===activeAccountId);
+    if(acc) headerTitle.textContent = acc.name;
+  });
+
+  // ---- Account detail rendering ----
+  function getActiveAccount(){
+    return state.accounts.find(a => a.id === activeAccountId);
+  }
+
+  function setEntryType(type){
+    entryType = type;
+    btnDeposit.classList.toggle('active-deposit', type==='deposit');
+    btnWithdrawal.classList.toggle('active-withdrawal', type==='withdrawal');
+  }
+  btnDeposit.addEventListener('click', () => setEntryType('deposit'));
+  btnWithdrawal.addEventListener('click', () => setEntryType('withdrawal'));
+
+  addBtn.addEventListener('click', saveTransaction);
+  txAmount.addEventListener('keydown', e => { if(e.key==='Enter') saveTransaction(); });
+
+  function saveTransaction(){
+    const acc = getActiveAccount();
+    if(!acc) return;
+    const dateVal = txDate.value;
+    const descVal = txDesc.value.trim();
+    let amtVal = parseFloat(txAmount.value);
+    const checkNumVal = txCheckNum.value.trim();
+    const memoVal = txMemo.value.trim();
+    const categoryVal = txCategory.value;
+
+    if(!dateVal){ alert('Please enter a date.'); return; }
+    if(!descVal){ alert('Please enter a description.'); return; }
+    if(isNaN(amtVal) || amtVal <= 0){ alert('Please enter an amount greater than 0.'); return; }
+
+    const signedAmount = entryType === 'deposit' ? amtVal : -amtVal;
+
+    if(editingTxId){
+      const t = acc.transactions.find(tx => tx.id === editingTxId);
+      if(!t) return;
+      if(!confirm('Save changes to this transaction?')) return;
+      t.date = dateVal;
+      t.desc = descVal;
+      t.amount = signedAmount;
+      if(checkNumVal) t.checkNumber = checkNumVal; else delete t.checkNumber;
+      if(memoVal) t.memo = memoVal; else delete t.memo;
+      if(categoryVal) t.category = categoryVal; else delete t.category;
+    } else {
+      const newTx = {
+        id: genId(),
+        date: dateVal,
+        desc: descVal,
+        amount: signedAmount
+      };
+      if(checkNumVal) newTx.checkNumber = checkNumVal;
+      if(memoVal) newTx.memo = memoVal;
+      if(categoryVal) newTx.category = categoryVal;
+      acc.transactions.push(newTx);
+    }
+
+    saveState();
+    renderAccount();
+    closeAddModal();
+  }
+
+  function deleteTransaction(id){
+    const acc = getActiveAccount();
+    if(!acc) return;
+    if(!confirm('Are you sure you want to delete this transaction?')) return;
+    const removed = acc.transactions.find(t => t.id === id);
+    acc.transactions = acc.transactions.filter(t => t.id !== id);
+    saveState();
+    renderAccount();
+    showToast('Transaction deleted.', 'Undo', () => {
+      acc.transactions.push(removed);
+      saveState();
+      renderAccount();
+    }, 6000);
+  }
+
+  sortBtn.addEventListener('click', () => {
+    sortAsc = !sortAsc;
+    sortBtn.textContent = 'Sort: ' + (sortAsc ? 'Oldest first' : 'Newest first');
+    renderAccount();
+  });
+
+  function renderAccount(){
+    const acc = getActiveAccount();
+    if(!acc){ showHome(); return; }
+
+    headerTitle.textContent = acc.name;
+    balanceLabel.textContent = acc.name + ' Balance';
+
+    const chronological = [...acc.transactions].sort((a,b) => {
+      if(a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return 0;
+    });
+
+    let running = 0;
+    const withBalance = chronological.map(t => {
+      running += t.amount;
+      return {...t, balance: running};
+    });
+
+    headerBalance.textContent = formatMoney(running);
+    headerBalance.classList.toggle('negative', running < 0);
+    if(running < 0){
+      balanceWarningBanner.textContent = `⚠️ This account is overdrawn by ${formatMoney(Math.abs(running))}.`;
+      balanceWarningBanner.style.display = 'block';
+    } else {
+      balanceWarningBanner.style.display = 'none';
+    }
+
+    const display = sortAsc ? withBalance : [...withBalance].reverse();
+
+    txList.innerHTML = '';
+    if(display.length === 0){
+      emptyState.style.display = 'block';
+    } else {
+      emptyState.style.display = 'none';
+      display.forEach(t => {
+        const row = document.createElement('div');
+        row.className = 'tx-row';
+        const dateDisplay = formatDateDisplay(t.date);
+        const amtClass = t.amount >= 0 ? 'amt-deposit' : 'amt-withdrawal';
+        const recurIcon = t.recurring ? `<span class="tx-recur-icon" title="Auto-posted recurring transaction (${categoryLabel(t.category)})">&#8635;</span>` : '';
+        let metaLine = dateDisplay;
+        if(t.checkNumber) metaLine += ` &middot; Check #${escapeHtml(t.checkNumber)}`;
+        if(t.memo) metaLine += ` &middot; ${escapeHtml(t.memo)}`;
+        row.innerHTML = `
+          <div class="tx-left">
+            <div class="tx-desc">${recurIcon}<span>${escapeHtml(t.desc)}</span></div>
+            <div class="tx-date">${metaLine}</div>
+          </div>
+          <div class="tx-right">
+            <div class="tx-amount ${amtClass}">${formatMoney(t.amount)}</div>
+            <button class="tx-edit" title="Edit" data-id="${t.id}">&#9998;</button>
+            <button class="tx-del" title="Delete" data-id="${t.id}">&times;</button>
+          </div>
+        `;
+        txList.appendChild(row);
+      });
+      txList.querySelectorAll('.tx-edit').forEach(btn => {
+        btn.addEventListener('click', () => openEditModal(btn.getAttribute('data-id')));
+      });
+      txList.querySelectorAll('.tx-del').forEach(btn => {
+        btn.addEventListener('click', () => deleteTransaction(btn.getAttribute('data-id')));
+      });
+    }
+  }
+
+  function formatDateDisplay(iso){
+    const [y,m,d] = iso.split('-');
+    return `${m}/${d}/${y}`;
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ---- Dropdown menu ----
+  menuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dropdownMenu.classList.toggle('show');
+  });
+  document.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+  });
+  menuRecurringBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openRecurringList();
+  });
+  menuTransferBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openTransferModal();
+  });
+  menuSearchBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openSearchModal();
+  });
+  menuSettingsBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openSettingsModal();
+  });
+  menuCategoryReportBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openCategoryReport();
+  });
+  menuExportBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openExportModal();
+  });
+  menuBackupBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    openBackupModal();
+  });
+
+  // ---- Spending by Category (current month, all accounts) ----
+  function openCategoryReport(){
+    const now = new Date();
+    const monthName = now.toLocaleString('default', { month: 'long' });
+    categoryReportSubtitle.textContent = `${monthName} ${now.getFullYear()} · All accounts`;
+    const yearMonth = todayISOLocal().slice(0, 7);
+
+    const totals = {};
+    state.accounts.forEach(acc => {
+      acc.transactions.forEach(t => {
+        if(t.amount >= 0) return;
+        if(t.isTransfer) return;
+        if(!t.date.startsWith(yearMonth)) return;
+        const cat = t.category || 'other';
+        totals[cat] = (totals[cat] || 0) + Math.abs(t.amount);
+      });
+    });
+
+    const entries = Object.entries(totals).sort((a,b) => b[1] - a[1]);
+    categoryReportList.innerHTML = '';
+
+    if(entries.length === 0){
+      categoryReportEmptyState.style.display = 'block';
+    } else {
+      categoryReportEmptyState.style.display = 'none';
+      const maxVal = entries[0][1];
+      entries.forEach(([cat, total]) => {
+        const pct = maxVal > 0 ? Math.round((total / maxVal) * 100) : 0;
+        const row = document.createElement('div');
+        row.style.marginBottom = '14px';
+        row.innerHTML = `
+          <div style="display:flex; justify-content:space-between; font-size:0.92rem; margin-bottom:4px;">
+            <span style="font-weight:600; color:var(--ink);">${categoryLabel(cat)}</span>
+            <span style="font-weight:700; color:var(--ink);">${formatMoney(total)}</span>
+          </div>
+          <div style="background:var(--line); border-radius:6px; height:8px; overflow:hidden;">
+            <div style="background:var(--navy); height:100%; width:${pct}%;"></div>
+          </div>
+        `;
+        categoryReportList.appendChild(row);
+      });
+    }
+
+    categoryReportModal.classList.add('show');
+  }
+  categoryReportCloseBtn.addEventListener('click', () => categoryReportModal.classList.remove('show'));
+  categoryReportModal.addEventListener('click', (e) => {
+    if(e.target === categoryReportModal) categoryReportModal.classList.remove('show');
+  });
+
+  // ---- Export Transactions (CSV, date range) ----
+  function openExportModal(){
+    exportAccount.innerHTML = '<option value="all">All Accounts</option>';
+    state.accounts.forEach(acc => {
+      const opt = document.createElement('option');
+      opt.value = acc.id;
+      opt.textContent = acc.name;
+      exportAccount.appendChild(opt);
+    });
+    const now = new Date();
+    const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
+    exportStart.value = firstOfMonth;
+    exportEnd.value = todayISOLocal();
+    exportModal.classList.add('show');
+  }
+  exportCloseBtn.addEventListener('click', () => exportModal.classList.remove('show'));
+  exportModal.addEventListener('click', (e) => {
+    if(e.target === exportModal) exportModal.classList.remove('show');
+  });
+
+  function csvEscape(val){
+    const s = String(val == null ? '' : val);
+    if(s.includes(',') || s.includes('"') || s.includes('\n')){
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function downloadBlob(content, mimeType, filename){
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  exportGenerateBtn.addEventListener('click', () => {
+    const accId = exportAccount.value;
+    const start = exportStart.value;
+    const end = exportEnd.value;
+    if(!start || !end){ alert('Please choose a start and end date.'); return; }
+    if(end < start){ alert('End date cannot be before the start date.'); return; }
+
+    const rows = [['Account','Date','Description','Check Number','Memo','Category','Amount']];
+    state.accounts.forEach(acc => {
+      if(accId !== 'all' && acc.id !== accId) return;
+      acc.transactions.forEach(t => {
+        if(t.date < start || t.date > end) return;
+        rows.push([
+          acc.name,
+          t.date,
+          t.desc,
+          t.checkNumber || '',
+          t.memo || '',
+          t.category ? categoryLabel(t.category) : '',
+          t.amount.toFixed(2)
+        ]);
+      });
+    });
+
+    if(rows.length === 1){
+      alert('No transactions found in that date range.');
+      return;
+    }
+
+    const csv = rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+    downloadBlob(csv, 'text/csv', `transactions-${start}-to-${end}.csv`);
+    exportModal.classList.remove('show');
+    showToast('CSV file downloaded.', null, null, 2500);
+  });
+
+  // ---- Backup & Restore ----
+  function openBackupModal(){
+    backupModal.classList.add('show');
+  }
+  backupCloseBtn.addEventListener('click', () => backupModal.classList.remove('show'));
+  backupModal.addEventListener('click', (e) => {
+    if(e.target === backupModal) backupModal.classList.remove('show');
+  });
+
+  exportBackupBtn.addEventListener('click', () => {
+    const dataStr = JSON.stringify(state, null, 2);
+    downloadBlob(dataStr, 'application/json', `checkbook-backup-${todayISOLocal()}.json`);
+    showToast('Backup file downloaded.', null, null, 2500);
+  });
+
+  importBackupInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try{
+        const parsed = JSON.parse(evt.target.result);
+        if(!parsed || !Array.isArray(parsed.accounts)){
+          alert('This file does not look like a valid backup.');
+          return;
+        }
+        if(!confirm('Importing will REPLACE all current accounts, transactions, and recurring items for both of you with the contents of the backup file. Continue?')) return;
+        state = parsed;
+        if(!Array.isArray(state.recurring)) state.recurring = [];
+        saveState();
+        backupModal.classList.remove('show');
+        showHome();
+        showToast('Backup restored.', null, null, 2500);
+      }catch(err){
+        alert('Could not read that file. Please make sure it is a backup file exported from this app.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // ---- Search Transactions (across all accounts) ----
+  function openSearchModal(){
+    searchInput.value = '';
+    renderSearchResults('');
+    searchModal.classList.add('show');
+    setTimeout(() => searchInput.focus(), 50);
+  }
+
+  function closeSearchModal(){
+    searchModal.classList.remove('show');
+  }
+
+  searchCloseBtn.addEventListener('click', closeSearchModal);
+  searchModal.addEventListener('click', (e) => {
+    if(e.target === searchModal) closeSearchModal();
+  });
+
+  searchInput.addEventListener('input', () => {
+    renderSearchResults(searchInput.value);
+  });
+
+  function renderSearchResults(query){
+    const q = query.trim().toLowerCase();
+    searchResults.innerHTML = '';
+
+    if(!q){
+      searchEmptyState.textContent = 'Type above to search across all accounts.';
+      searchEmptyState.style.display = 'block';
+      return;
+    }
+
+    let matches = [];
+    state.accounts.forEach(acc => {
+      acc.transactions.forEach(t => {
+        if(t.desc.toLowerCase().includes(q)){
+          matches.push({ t, accId: acc.id, accName: acc.name });
+        }
+      });
+    });
+
+    if(matches.length === 0){
+      searchEmptyState.textContent = 'No matching transactions found.';
+      searchEmptyState.style.display = 'block';
+      return;
+    }
+    searchEmptyState.style.display = 'none';
+
+    matches.sort((a,b) => a.t.date < b.t.date ? 1 : (a.t.date > b.t.date ? -1 : 0));
+
+    matches.forEach(m => {
+      const t = m.t;
+      const amtClass = t.amount >= 0 ? 'amt-deposit' : 'amt-withdrawal';
+      const recurIcon = t.recurring ? '<span class="tx-recur-icon" title="Auto-posted recurring transaction">&#8635;</span>' : '';
+      const row = document.createElement('div');
+      row.className = 'search-row';
+      row.innerHTML = `
+        <div class="search-left">
+          <div class="search-desc">${recurIcon}<span>${escapeHtml(t.desc)}</span></div>
+          <div class="search-meta">${escapeHtml(m.accName)} &middot; ${formatDateDisplay(t.date)}</div>
+        </div>
+        <div class="search-amount ${amtClass}">${formatMoney(t.amount)}</div>
+      `;
+      row.addEventListener('click', () => {
+        closeSearchModal();
+        showAccount(m.accId);
+      });
+      searchResults.appendChild(row);
+    });
+  }
+
+  // ---- Transfer Funds ----
+  function populateTransferSelects(){
+    transferFrom.innerHTML = '';
+    transferTo.innerHTML = '';
+    state.accounts.forEach(acc => {
+      const opt1 = document.createElement('option');
+      opt1.value = acc.id;
+      opt1.textContent = acc.name;
+      transferFrom.appendChild(opt1);
+      const opt2 = document.createElement('option');
+      opt2.value = acc.id;
+      opt2.textContent = acc.name;
+      transferTo.appendChild(opt2);
+    });
+  }
+
+  function openTransferModal(){
+    if(state.accounts.length < 2){
+      alert('You need at least two accounts to transfer funds between them.');
+      return;
+    }
+    populateTransferSelects();
+    const fromDefault = activeAccountId || state.accounts[0].id;
+    transferFrom.value = fromDefault;
+    const toOption = state.accounts.find(a => a.id !== fromDefault);
+    transferTo.value = toOption ? toOption.id : state.accounts[0].id;
+    transferAmount.value = '';
+    transferModal.classList.add('show');
+  }
+
+  function closeTransferModal(){
+    transferModal.classList.remove('show');
+  }
+
+  transferCloseBtn.addEventListener('click', closeTransferModal);
+  transferCancelBtn.addEventListener('click', closeTransferModal);
+  transferModal.addEventListener('click', (e) => {
+    if(e.target === transferModal) closeTransferModal();
+  });
+
+  transferConfirmBtn.addEventListener('click', () => {
+    const fromId = transferFrom.value;
+    const toId = transferTo.value;
+    const amt = parseFloat(transferAmount.value);
+
+    if(!fromId || !toId){ alert('Please choose both accounts.'); return; }
+    if(fromId === toId){ alert('From and To accounts must be different.'); return; }
+    if(isNaN(amt) || amt <= 0){ alert('Please enter an amount greater than 0.'); return; }
+
+    const fromAcc = state.accounts.find(a => a.id === fromId);
+    const toAcc = state.accounts.find(a => a.id === toId);
+    if(!fromAcc || !toAcc) return;
+
+    const todayStr = todayISOLocal();
+    fromAcc.transactions.push({
+      id: genId(),
+      date: todayStr,
+      desc: `Transfer to ${toAcc.name}`,
+      amount: -amt,
+      isTransfer: true
+    });
+    toAcc.transactions.push({
+      id: genId(),
+      date: todayStr,
+      desc: `Transfer from ${fromAcc.name}`,
+      amount: amt,
+      isTransfer: true
+    });
+
+    saveState();
+    closeTransferModal();
+
+    if(activeAccountId){ renderAccount(); } else { renderHome(); }
+    showToast(`Transferred ${formatMoney(amt)} from "${fromAcc.name}" to "${toAcc.name}".`, null, null, 3000);
+  });
+
+  // ---- Recurring list modal ----
+  function openRecurringList(){
+    renderRecurringList();
+    recurringListModal.classList.add('show');
+    fabAddRecurring.classList.add('show');
+  }
+  function closeRecurringList(){
+    recurringListModal.classList.remove('show');
+    fabAddRecurring.classList.remove('show');
+  }
+  recurringListCloseBtn.addEventListener('click', closeRecurringList);
+  recurringListModal.addEventListener('click', (e) => {
+    if(e.target === recurringListModal) closeRecurringList();
+  });
+
+  function categoryLabel(c){
+    return {
+      subscription:'Subscription', loan:'Loan', insurance:'Insurance',
+      utility:'Utility', credit_card:'Credit Card', rent_mortgage:'Rent/Mortgage',
+      income:'Income', membership:'Membership', other:'Other'
+    }[c] || 'Other';
+  }
+
+  function frequencyLabel(f){
+    return {daily:'Daily', weekly:'Weekly', monthly:'Monthly', yearly:'Yearly'}[f] || f;
+  }
+
+  function renderRecurringList(){
+    recurringList.innerHTML = '';
+    if(state.recurring.length === 0){
+      recurringEmptyState.style.display = 'block';
+      return;
+    }
+    recurringEmptyState.style.display = 'none';
+
+    const sorted = [...state.recurring].sort((a,b) => a.name.localeCompare(b.name));
+
+    sorted.forEach(rec => {
+      const acc = state.accounts.find(a => a.id === rec.accountId);
+      const accName = acc ? acc.name : '(account deleted)';
+      const amtClass = rec.type === 'deposit' ? 'amt-deposit' : 'amt-withdrawal';
+      const sign = rec.type === 'deposit' ? '+' : '-';
+      const badgeClass = rec.active ? 'active' : 'paused';
+      const badgeText = rec.active ? 'Active' : 'Paused';
+      const dateRange = rec.endDate
+        ? `${formatDateDisplay(rec.startDate)} &ndash; ${formatDateDisplay(rec.endDate)}`
+        : `${formatDateDisplay(rec.startDate)} &ndash; ongoing`;
+
+      const row = document.createElement('div');
+      row.className = 'recurring-row';
+      row.innerHTML = `
+        <div class="recurring-left">
+          <div class="recurring-name">${escapeHtml(rec.name)}<span class="recurring-badge ${badgeClass}">${badgeText}</span></div>
+          <div class="recurring-meta">${escapeHtml(accName)} &middot; ${frequencyLabel(rec.frequency)} &middot; ${categoryLabel(rec.category)}</div>
+          <div class="recurring-meta">${dateRange}</div>
+        </div>
+        <div class="recurring-right">
+          <div class="recurring-amount ${amtClass}">${sign}${formatMoney(rec.amount)}</div>
+          <div class="recurring-actions">
+            <button class="rec-toggle" title="${rec.active ? 'Pause' : 'Resume'}" data-id="${rec.id}">${rec.active ? '&#10074;&#10074;' : '&#9654;'}</button>
+            <button class="rec-edit" title="Edit" data-id="${rec.id}">&#9998;</button>
+            <button class="rec-del" title="Delete" data-id="${rec.id}">&times;</button>
+          </div>
+        </div>
+      `;
+      recurringList.appendChild(row);
+    });
+
+    recurringList.querySelectorAll('.rec-toggle').forEach(btn => {
+      btn.addEventListener('click', () => toggleRecurringActive(btn.getAttribute('data-id')));
+    });
+    recurringList.querySelectorAll('.rec-edit').forEach(btn => {
+      btn.addEventListener('click', () => openRecurringForm(btn.getAttribute('data-id')));
+    });
+    recurringList.querySelectorAll('.rec-del').forEach(btn => {
+      btn.addEventListener('click', () => deleteRecurringItem(btn.getAttribute('data-id')));
+    });
+  }
+
+  function toggleRecurringActive(id){
+    const rec = state.recurring.find(r => r.id === id);
+    if(!rec) return;
+    rec.active = !rec.active;
+    saveState();
+    renderRecurringList();
+  }
+
+  function deleteRecurringItem(id){
+    const rec = state.recurring.find(r => r.id === id);
+    if(!rec) return;
+    const warn = `Are you sure you want to delete the recurring transaction "${rec.name}"? Transactions already posted will stay in the ledger, but no future ones will be created.`;
+    if(!confirm(warn)) return;
+    state.recurring = state.recurring.filter(r => r.id !== id);
+    saveState();
+    renderRecurringList();
+    showToast(`"${rec.name}" recurring transaction deleted.`, 'Undo', () => {
+      state.recurring.push(rec);
+      saveState();
+      renderRecurringList();
+    }, 6000);
+  }
+
+  // ---- Recurring add/edit form ----
+  function setRecEntryType(type){
+    recEntryType = type;
+    recBtnDeposit.classList.toggle('active-deposit', type === 'deposit');
+    recBtnWithdrawal.classList.toggle('active-withdrawal', type === 'withdrawal');
+  }
+  recBtnDeposit.addEventListener('click', () => setRecEntryType('deposit'));
+  recBtnWithdrawal.addEventListener('click', () => setRecEntryType('withdrawal'));
+
+  function populateAccountSelect(selectedId){
+    recAccount.innerHTML = '';
+    state.accounts.forEach(acc => {
+      const opt = document.createElement('option');
+      opt.value = acc.id;
+      opt.textContent = acc.name;
+      recAccount.appendChild(opt);
+    });
+    if(selectedId) recAccount.value = selectedId;
+  }
+
+  function openRecurringForm(editId){
+    if(state.accounts.length === 0){
+      alert('Please create an account first before adding a recurring transaction.');
+      return;
+    }
+    if(editId){
+      const rec = state.recurring.find(r => r.id === editId);
+      if(!rec) return;
+      editingRecurringId = editId;
+      recurringFormTitle.textContent = 'Edit Recurring Transaction';
+      recSaveBtn.textContent = 'Save Changes';
+      populateAccountSelect(rec.accountId);
+      setRecEntryType(rec.type);
+      recName.value = rec.name;
+      recAmount.value = rec.amount.toFixed(2);
+      recFrequency.value = rec.frequency;
+      recCategory.value = rec.category || 'other';
+      recStart.value = rec.startDate;
+      recEnd.value = rec.endDate || '';
+    } else {
+      editingRecurringId = null;
+      recurringFormTitle.textContent = 'Add Recurring Transaction';
+      recSaveBtn.textContent = 'Add Recurring Transaction';
+      populateAccountSelect(activeAccountId || (state.accounts[0] && state.accounts[0].id));
+      setRecEntryType('withdrawal');
+      recName.value = '';
+      recAmount.value = '';
+      recFrequency.value = 'monthly';
+      recCategory.value = 'other';
+      recStart.valueAsDate = new Date();
+      recEnd.value = '';
+    }
+    recurringFormModal.classList.add('show');
+  }
+
+  function closeRecurringForm(){
+    recurringFormModal.classList.remove('show');
+    editingRecurringId = null;
+  }
+
+  fabAddRecurring.addEventListener('click', () => openRecurringForm(null));
+  recurringFormCloseBtn.addEventListener('click', closeRecurringForm);
+  recurringFormModal.addEventListener('click', (e) => {
+    if(e.target === recurringFormModal) closeRecurringForm();
+  });
+
+  recSaveBtn.addEventListener('click', saveRecurring);
+
+  function saveRecurring(){
+    const name = recName.value.trim();
+    const amt = parseFloat(recAmount.value);
+    const accId = recAccount.value;
+    const freq = recFrequency.value;
+    const category = recCategory.value;
+    const start = recStart.value;
+    const end = recEnd.value;
+
+    if(!name){ alert('Please enter a name.'); return; }
+    if(isNaN(amt) || amt <= 0){ alert('Please enter an amount greater than 0.'); return; }
+    if(!accId){ alert('Please choose an account.'); return; }
+    if(!start){ alert('Please enter a start date.'); return; }
+    if(end && end < start){ alert('End date cannot be before the start date.'); return; }
+
+    if(editingRecurringId){
+      const rec = state.recurring.find(r => r.id === editingRecurringId);
+      if(!rec) return;
+      if(!confirm('Save changes to this recurring transaction?')) return;
+      rec.name = name;
+      rec.amount = amt;
+      rec.type = recEntryType;
+      rec.accountId = accId;
+      rec.frequency = freq;
+      rec.category = category;
+      rec.startDate = start;
+      rec.endDate = end || null;
+    } else {
+      state.recurring.push({
+        id: genId(),
+        name: name,
+        amount: amt,
+        type: recEntryType,
+        accountId: accId,
+        frequency: freq,
+        category: category,
+        startDate: start,
+        endDate: end || null,
+        active: true,
+        lastPosted: null
+      });
+    }
+
+    saveState();
+    processRecurringCatchUp();
+    closeRecurringForm();
+    renderRecurringList();
+
+    if(activeAccountId){ renderAccount(); } else { renderHome(); }
+  }
+
+  // ---- Init ----
+  loadHeaderColor();
+  loadTheme();
+
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  let firstLoad = true;
+
+  ledgerRef.on('value', (snapshot) => {
+    const remote = snapshot.val();
+
+    if(remote && Array.isArray(remote.accounts)){
+      state = remote;
+      if(!Array.isArray(state.recurring)) state.recurring = [];
+      // Defensively repair any account records that came back malformed or
+      // incomplete, so a single bad record can never blank out the whole app.
+      state.accounts.forEach(acc => {
+        if(!Array.isArray(acc.transactions)) acc.transactions = [];
+        if(typeof acc.name !== 'string' || !acc.name) acc.name = 'Account';
+        if(!acc.id) acc.id = genId();
+      });
+    } else if(firstLoad){
+      // Nothing in Firebase yet (very first run on this app) — seed it
+      // from any old local data so nothing gets lost, then push it up.
+      state = loadLocalFallback();
+      ledgerRef.set(state);
+    }
+
+    if(firstLoad){
+      processRecurringCatchUp();
+      firstLoad = false;
+      if(loadingOverlay) loadingOverlay.style.display = 'none';
+    }
+
+    localStorage.setItem(KEY, JSON.stringify(state)); // keep a local backup copy
+
+    // Refresh whatever screen is currently open, without yanking the
+    // person back to the home screen if their partner made a change
+    // elsewhere while they were mid-task. Wrapped in try/catch so a
+    // rendering problem shows a message instead of leaving a blank screen.
+    try {
+      if(activeAccountId && state.accounts.find(a => a.id === activeAccountId)){
+        renderAccount();
+      } else if(activeAccountId){
+        showHome(); // the account they were viewing got deleted elsewhere
+      } else {
+        renderHome();
+      }
+    } catch(err){
+      console.error('Render error after sync:', err);
+      showToast('Something went wrong displaying your data. Try reloading the page.', null, null, 6000);
+    }
+  }, (error) => {
+    console.error('Firebase sync error:', error);
+    if(loadingOverlay){
+      loadingOverlay.style.display = 'flex';
+      loadingOverlay.textContent = 'Could not connect to sync. Check your internet connection and reload the page.';
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
