@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Household Checkbook Ledger - Rev 24</title>
+<title>Household Checkbook Ledger - Rev 25</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <style>
   :root{
     --navy:#1f3a5f;
@@ -828,7 +830,7 @@
     position:fixed;
     inset:0;
     background:var(--paper);
-    display:flex;
+    display:none;
     align-items:center;
     justify-content:center;
     font-size:1.05rem;
@@ -837,6 +839,43 @@
     text-align:center;
     padding:20px;
   }
+  #loadingOverlay.show{display:flex;}
+
+  .login-overlay{
+    position:fixed;
+    inset:0;
+    background:var(--paper);
+    z-index:110;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .login-overlay.show{display:flex;}
+  .login-card{
+    max-width:340px;
+    width:100%;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:24px;
+  }
+  .login-card h2{
+    margin:0 0 4px;
+    color:var(--navy);
+    font-size:1.15rem;
+  }
+  .login-card p{
+    margin:0 0 18px;
+    color:var(--muted);
+    font-size:0.85rem;
+  }
+  .login-error{
+    color:var(--red);
+    font-size:0.85rem;
+    margin:-6px 0 14px;
+    display:none;
+  }
 
   @media (max-width:480px){
     .balance-bar .amount{font-size:1.35rem;}
@@ -844,10 +883,28 @@
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
 
 <div id="loadingOverlay">Loading your ledger&hellip;</div>
+
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <h2>Sign In</h2>
+    <p>Enter the shared login to access Coop's Ledger.</p>
+    <div class="form-row">
+      <label for="loginEmail">Email</label>
+      <input type="email" id="loginEmail" autocomplete="username">
+    </div>
+    <div class="form-row">
+      <label for="loginPassword">Password</label>
+      <input type="password" id="loginPassword" autocomplete="current-password">
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button class="add-btn" id="loginSubmitBtn">Sign In</button>
+  </div>
+</div>
 
 <header>
   <div class="header-top">
@@ -864,10 +921,11 @@
         <button class="dropdown-item" id="menuCategoryReportBtn">Spending by Category</button>
         <button class="dropdown-item" id="menuExportBtn">Export Transactions</button>
         <button class="dropdown-item" id="menuBackupBtn">Backup &amp; Restore</button>
+        <button class="dropdown-item" id="menuSignOutBtn">Sign Out</button>
       </div>
     </div>
   </div>
-  <div class="rev">Revision 24 &middot; Synced live via Firebase</div>
+  <div class="rev">Revision 25 &middot; Synced live via Firebase</div>
   <div class="balance-bar">
     <div class="label" id="balanceLabel">Combined Balance</div>
     <div class="amount" id="headerBalance">$0.00</div>
@@ -1178,7 +1236,7 @@
 </div>
 
 <footer>
-  Data syncs automatically between devices (Revision 24).
+  Data syncs automatically between devices (Revision 25).
 </footer>
 
 <div class="toast" id="toastEl">
@@ -1204,6 +1262,7 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
   const ledgerRef = db.ref('ledger');
+  const auth = firebase.auth();
 
   let state = { accounts: [], recurring: [] };
   let activeAccountId = null;
@@ -1371,6 +1430,7 @@
   const exportGenerateBtn = document.getElementById('exportGenerateBtn');
 
   const menuBackupBtn = document.getElementById('menuBackupBtn');
+  const menuSignOutBtn = document.getElementById('menuSignOutBtn');
   const backupModal = document.getElementById('backupModal');
   const backupCloseBtn = document.getElementById('backupCloseBtn');
   const exportBackupBtn = document.getElementById('exportBackupBtn');
@@ -2015,6 +2075,12 @@
     dropdownMenu.classList.remove('show');
     openBackupModal();
   });
+  menuSignOutBtn.addEventListener('click', () => {
+    dropdownMenu.classList.remove('show');
+    if(confirm('Sign out of the shared ledger login?')){
+      auth.signOut();
+    }
+  });
 
   // ---- Spending by Category (current month, all accounts) ----
   function openCategoryReport(){
@@ -2554,57 +2620,108 @@
   loadTheme();
 
   const loadingOverlay = document.getElementById('loadingOverlay');
+  const loginOverlay = document.getElementById('loginOverlay');
+  const loginEmail = document.getElementById('loginEmail');
+  const loginPassword = document.getElementById('loginPassword');
+  const loginError = document.getElementById('loginError');
+  const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+
   let firstLoad = true;
+  let ledgerListenerAttached = false;
 
-  ledgerRef.on('value', (snapshot) => {
-    const remote = snapshot.val();
+  function showLoginError(msg){
+    loginError.textContent = msg;
+    loginError.style.display = 'block';
+  }
 
-    if(remote && Array.isArray(remote.accounts)){
-      state = remote;
-      if(!Array.isArray(state.recurring)) state.recurring = [];
-      // Defensively repair any account records that came back malformed or
-      // incomplete, so a single bad record can never blank out the whole app.
-      state.accounts.forEach(acc => {
-        if(!Array.isArray(acc.transactions)) acc.transactions = [];
-        if(typeof acc.name !== 'string' || !acc.name) acc.name = 'Account';
-        if(!acc.id) acc.id = genId();
+  function attemptLogin(){
+    const email = loginEmail.value.trim();
+    const password = loginPassword.value;
+    if(!email || !password){
+      showLoginError('Please enter both email and password.');
+      return;
+    }
+    loginError.style.display = 'none';
+    loginSubmitBtn.textContent = 'Signing in...';
+    auth.signInWithEmailAndPassword(email, password)
+      .catch(err => {
+        console.error('Sign-in error:', err);
+        showLoginError('Could not sign in. Check the email and password and try again.');
+        loginSubmitBtn.textContent = 'Sign In';
       });
-    } else if(firstLoad){
-      // Nothing in Firebase yet (very first run on this app) — seed it
-      // from any old local data so nothing gets lost, then push it up.
-      state = loadLocalFallback();
-      ledgerRef.set(state);
-    }
+  }
 
-    if(firstLoad){
-      processRecurringCatchUp();
-      firstLoad = false;
-      if(loadingOverlay) loadingOverlay.style.display = 'none';
-    }
+  loginSubmitBtn.addEventListener('click', attemptLogin);
+  loginPassword.addEventListener('keydown', e => { if(e.key === 'Enter') attemptLogin(); });
 
-    localStorage.setItem(KEY, JSON.stringify(state)); // keep a local backup copy
+  function attachLedgerListener(){
+    if(ledgerListenerAttached) return;
+    ledgerListenerAttached = true;
 
-    // Refresh whatever screen is currently open, without yanking the
-    // person back to the home screen if their partner made a change
-    // elsewhere while they were mid-task. Wrapped in try/catch so a
-    // rendering problem shows a message instead of leaving a blank screen.
-    try {
-      if(activeAccountId && state.accounts.find(a => a.id === activeAccountId)){
-        renderAccount();
-      } else if(activeAccountId){
-        showHome(); // the account they were viewing got deleted elsewhere
-      } else {
-        renderHome();
+    ledgerRef.on('value', (snapshot) => {
+      const remote = snapshot.val();
+
+      if(remote && Array.isArray(remote.accounts)){
+        state = remote;
+        if(!Array.isArray(state.recurring)) state.recurring = [];
+        // Defensively repair any account records that came back malformed or
+        // incomplete, so a single bad record can never blank out the whole app.
+        state.accounts.forEach(acc => {
+          if(!Array.isArray(acc.transactions)) acc.transactions = [];
+          if(typeof acc.name !== 'string' || !acc.name) acc.name = 'Account';
+          if(!acc.id) acc.id = genId();
+        });
+      } else if(firstLoad){
+        // Nothing in Firebase yet (very first run on this app) — seed it
+        // from any old local data so nothing gets lost, then push it up.
+        state = loadLocalFallback();
+        ledgerRef.set(state);
       }
-    } catch(err){
-      console.error('Render error after sync:', err);
-      showToast('Something went wrong displaying your data. Try reloading the page.', null, null, 6000);
-    }
-  }, (error) => {
-    console.error('Firebase sync error:', error);
-    if(loadingOverlay){
-      loadingOverlay.style.display = 'flex';
-      loadingOverlay.textContent = 'Could not connect to sync. Check your internet connection and reload the page.';
+
+      if(firstLoad){
+        processRecurringCatchUp();
+        firstLoad = false;
+        if(loadingOverlay) loadingOverlay.style.display = 'none';
+      }
+
+      localStorage.setItem(KEY, JSON.stringify(state)); // keep a local backup copy
+
+      // Refresh whatever screen is currently open, without yanking the
+      // person back to the home screen if their partner made a change
+      // elsewhere while they were mid-task. Wrapped in try/catch so a
+      // rendering problem shows a message instead of leaving a blank screen.
+      try {
+        if(activeAccountId && state.accounts.find(a => a.id === activeAccountId)){
+          renderAccount();
+        } else if(activeAccountId){
+          showHome(); // the account they were viewing got deleted elsewhere
+        } else {
+          renderHome();
+        }
+      } catch(err){
+        console.error('Render error after sync:', err);
+        showToast('Something went wrong displaying your data. Try reloading the page.', null, null, 6000);
+      }
+    }, (error) => {
+      console.error('Firebase sync error:', error);
+      if(loadingOverlay){
+        loadingOverlay.style.display = 'flex';
+        loadingOverlay.textContent = 'Could not connect to sync. Check your internet connection and reload the page.';
+      }
+    });
+  }
+
+  auth.onAuthStateChanged((user) => {
+    if(user){
+      loginOverlay.classList.remove('show');
+      loginEmail.value = '';
+      loginPassword.value = '';
+      loginSubmitBtn.textContent = 'Sign In';
+      if(loadingOverlay) loadingOverlay.style.display = 'flex';
+      attachLedgerListener();
+    } else {
+      if(loadingOverlay) loadingOverlay.style.display = 'none';
+      loginOverlay.classList.add('show');
     }
   });
 })();
